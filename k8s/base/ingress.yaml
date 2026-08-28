@@ -1,0 +1,77 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# ingress.yaml
+# Routes external HTTP(S) traffic to the python-app Service.
+# Requires an Ingress controller such as ingress-nginx or AWS ALB.
+#
+# Install ingress-nginx:
+#   helm upgrade --install ingress-nginx ingress-nginx \
+#     --repo https://kubernetes.github.io/ingress-nginx \
+#     --namespace ingress-nginx --create-namespace
+# ──────────────────────────────────────────────────────────────────────────────
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: python-app
+  namespace: python-app
+  labels:
+    app: python-app
+  annotations:
+    # ── ingress-nginx tuning ───────────────────────────────────────────────
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-body-size: "8m"
+
+    # ── Rate limiting ──────────────────────────────────────────────────────
+    nginx.ingress.kubernetes.io/limit-rps: "100"
+
+    # ── TLS redirect (uncomment when cert-manager is installed) ───────────
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+
+    # ── CORS (optional) ───────────────────────────────────────────────────
+    # nginx.ingress.kubernetes.io/enable-cors: "true"
+    # nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+
+spec:
+  ingressClassName: nginx        # Change to "alb" for AWS ALB controller
+
+  # ── TLS (uncomment and update hostnames when cert-manager is ready) ──────
+  # tls:
+  #   - hosts:
+  #       - python-app.example.com
+  #     secretName: python-app-tls
+
+  rules:
+    - host: python-app.example.com    # ← Replace with your domain / hostname
+      http:
+        paths:
+          # ── API routes ───────────────────────────────────────────────────
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: python-app
+                port:
+                  name: http
+
+          # ── Root & health routes ─────────────────────────────────────────
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: python-app
+                port:
+                  name: http
+
+    # ── Catch-all rule (no host) — useful for local / NodePort testing ────
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: python-app
+                port:
+                  name: http

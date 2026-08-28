@@ -1,0 +1,22 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# kustomization.yaml  (repo root)
+# Apply everything with:  kubectl apply -k .
+# ──────────────────────────────────────────────────────────────────────────────
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # Namespaces first
+  - k8s/base/namespace.yaml
+
+  # Application resources
+  - k8s/base/deployment.yaml
+  - k8s/base/service.yaml
+  - k8s/base/ingress.yaml
+
+  # Auto-scaling
+  - k8s/autoscaling/hpa.yaml
+
+  # Monitoring stack
+  - k8s/monitoring/prometheus.yaml
+  - k8s/monitoring/grafana.yaml

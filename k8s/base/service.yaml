@@ -1,0 +1,51 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# service.yaml
+# ClusterIP Service that exposes the app internally.
+# The Ingress below routes external traffic to this Service.
+# A separate headless Service is used by Prometheus for pod-level scraping.
+# ──────────────────────────────────────────────────────────────────────────────
+
+# ── Main application Service ────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: python-app
+  namespace: python-app
+  labels:
+    app: python-app
+    app.kubernetes.io/name: python-app
+    app.kubernetes.io/component: backend
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+    prometheus.io/path: "/metrics"
+spec:
+  type: ClusterIP
+  selector:
+    app: python-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+---
+# ── Headless Service for Prometheus PodMonitor ──────────────────────────────
+# Lets Prometheus resolve individual pod IPs for accurate per-pod metrics.
+apiVersion: v1
+kind: Service
+metadata:
+  name: python-app-headless
+  namespace: python-app
+  labels:
+    app: python-app
+    monitoring: "true"
+spec:
+  type: ClusterIP
+  clusterIP: None               # Headless — no VIP, DNS returns pod IPs
+  selector:
+    app: python-app
+  ports:
+    - name: metrics
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

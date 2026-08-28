@@ -1,0 +1,17 @@
+# namespace.yaml
+# Creates isolated namespaces for the application and monitoring stack.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: python-app
+  labels:
+    app.kubernetes.io/part-of: python-k8s-demo
+    monitoring: "true"          # Prometheus namespace selector label
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: python-k8s-demo

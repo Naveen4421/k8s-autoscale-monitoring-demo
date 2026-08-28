@@ -1,0 +1,67 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# hpa.yaml
+# HorizontalPodAutoscaler — scales the Deployment based on CPU utilisation.
+#
+# Prerequisites:
+#   • metrics-server must be installed in the cluster:
+#       kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+#
+# Behaviour:
+#   • Keeps average CPU below 50 % of the container's request (100m)
+#   • Scales between 2 and 10 replicas
+#   • 60-second stabilisation window prevents thrashing on scale-down
+# ──────────────────────────────────────────────────────────────────────────────
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: python-app-hpa
+  namespace: python-app
+  labels:
+    app: python-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: python-app
+
+  minReplicas: 2
+  maxReplicas: 10
+
+  metrics:
+    # ── Primary metric: CPU utilisation ────────────────────────────────────
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50    # Scale up when average CPU > 50 % of request
+
+    # ── Secondary metric: memory (informational guard-rail) ────────────────
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+
+  behavior:
+    # ── Scale-up: react quickly to traffic spikes ──────────────────────────
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 2                  # Add up to 2 pods per interval
+          periodSeconds: 30
+        - type: Percent
+          value: 100                # Or double the current count
+          periodSeconds: 60
+      selectPolicy: Max             # Choose whichever policy adds more pods
+
+    # ── Scale-down: be conservative to avoid flapping ─────────────────────
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 1                  # Remove at most 1 pod per interval
+          periodSeconds: 60
+      selectPolicy: Min
